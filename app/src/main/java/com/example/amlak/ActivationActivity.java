@@ -1,8 +1,6 @@
-
 package com.example.amlak;
 
 import android.app.Activity;
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -17,7 +15,7 @@ import android.widget.Toast;
 public class ActivationActivity extends Activity {
 
     private static final String PREF = "amlak_access_v3";
-    private static final String PUBLIC_KEY = "PUT_OWNER_PUBLIC_KEY_HERE";
+    private static final String PUBLIC_KEY = BuildConfig.OWNER_PUBLIC_KEY;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,13 +61,14 @@ public class ActivationActivity extends Activity {
                 return;
             }
 
-            if (PUBLIC_KEY.equals("PUT_OWNER_PUBLIC_KEY_HERE")) {
-                Toast.makeText(this, "کلید مالک هنوز تنظیم نشده است",
+            if (PUBLIC_KEY == null || PUBLIC_KEY.isEmpty()) {
+                Toast.makeText(this, "کلید مالک تنظیم نشده است",
                         Toast.LENGTH_LONG).show();
                 return;
             }
 
             if (AccessKeyManager.verifyPhone(p, c, PUBLIC_KEY)) {
+
                 getSharedPreferences(PREF, MODE_PRIVATE)
                         .edit()
                         .putBoolean("activated", true)
