@@ -1,0 +1,109 @@
+
+name: Build Android Release APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Release APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Sign Release APK
+        run: |
+          set -e
+
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          KEY="$HOME/.android/debug.keystore"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+
+          mkdir -p "$HOME/.android"
+
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK file not found!"
+            exit 1
+          fi
+
+          if [ ! -f "$KEY" ]; then
+            keytool -genkeypair \
+              -v \
+              -keystore "$KEY" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEY" \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out app-release.apk \
+            "$APK"
+
+          "$BUILD_TOOLS/apksigner" verify app-release.apk
+
+      - name: Verify APK SDK Version
+        run: |
+          set -e
+
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+
+          echo "Checking APK information..."
+
+          "$AAPT" dump badging app-release.apk > apk-info.txt
+
+          cat apk-info.txt
+
+          TARGET=$(
+            grep "^targetSdkVersion:" apk-info.txt |
+            sed "s/.*'\([^']*\)'.*/\1/"
+          )
+
+          MIN=$(
+            grep "^sdkVersion:" apk-info.txt |
+            sed "s/.*'\([^']*\)'.*/\1/"
+          )
+
+          echo "Minimum SDK: $MIN"
+          echo "Target SDK: $TARGET"
+
+          if [ "$TARGET" != "35" ]; then
+            echo "ERROR: APK Target SDK is not 35!"
+            exit 1
+          fi
+
+          echo "SUCCESS: APK Target SDK is 35."
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: amlak-man-release-apk
+          path: app-release.apk
+          if-no-files-found: error
