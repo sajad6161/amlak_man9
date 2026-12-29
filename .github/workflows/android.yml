@@ -1,5 +1,4 @@
-
-name: Build Android Release APK
+name: Build Android Owner and User APK
 
 on:
   push:
@@ -29,27 +28,21 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Release APK
-        run: gradle --no-daemon assembleRelease
+      - name: Build Owner and User APK
+        run: |
+          gradle --no-daemon assembleOwnerRelease assembleUserRelease
 
-      - name: Sign Release APK
+      - name: Sign APKs
         run: |
           set -e
 
-          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
           KEY="$HOME/.android/debug.keystore"
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
 
           mkdir -p "$HOME/.android"
 
-          if [ ! -f "$APK" ]; then
-            echo "ERROR: APK file not found!"
-            exit 1
-          fi
-
           if [ ! -f "$KEY" ]; then
             keytool -genkeypair \
-              -v \
               -keystore "$KEY" \
               -storepass android \
               -alias androiddebugkey \
@@ -60,50 +53,39 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks "$KEY" \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --out app-release.apk \
-            "$APK"
+          for FLAVOR in owner user; do
+            APK=$(find "app/build/outputs/apk/$FLAVOR/release" \
+              -name "*-unsigned.apk" -print -quit)
 
-          "$BUILD_TOOLS/apksigner" verify app-release.apk
+            if [ -z "$APK" ]; then
+              echo "ERROR: $FLAVOR APK not found!"
+              exit 1
+            fi
 
-      - name: Verify APK SDK Version
-        run: |
-          set -e
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$KEY" \
+              --ks-pass pass:android \
+              --key-pass pass:android \
+              --out "amlak-$FLAVOR.apk" \
+              "$APK"
 
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+            "$BUILD_TOOLS/apksigner" verify "amlak-$FLAVOR.apk"
 
-          echo "Checking APK information..."
+            "$BUILD_TOOLS/aapt" dump badging "amlak-$FLAVOR.apk" > "$FLAVOR-info.txt"
 
-          "$AAPT" dump badging app-release.apk > apk-info.txt
+            grep "targetSdkVersion:'35'" "$FLAVOR-info.txt"
 
-          cat apk-info.txt
+            echo "SUCCESS: $FLAVOR APK created."
+          done
 
-          TARGET=$(
-            grep "^targetSdkVersion:" apk-info.txt |
-            sed "s/.*'\([^']*\)'.*/\1/"
-          )
-
-          MIN=$(
-            grep "^sdkVersion:" apk-info.txt |
-            sed "s/.*'\([^']*\)'.*/\1/"
-          )
-
-          echo "Minimum SDK: $MIN"
-          echo "Target SDK: $TARGET"
-
-          if [ "$TARGET" != "35" ]; then
-            echo "ERROR: APK Target SDK is not 35!"
-            exit 1
-          fi
-
-          echo "SUCCESS: APK Target SDK is 35."
-
-      - name: Upload APK
+      - name: Upload Owner APK
         uses: actions/upload-artifact@v4
         with:
-          name: amlak-man-release-apk
-          path: app-release.apk
-          if-no-files-found: error
+          name: amlak-owner-apk
+          path: amlak-owner.apk
+
+      - name: Upload User APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: amlak-user-apk
+          path: amlak-user.apk
