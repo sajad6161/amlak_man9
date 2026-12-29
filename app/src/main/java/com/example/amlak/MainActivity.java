@@ -1,4 +1,3 @@
-
 package com.example.amlak;
 
 import android.app.Activity;
@@ -153,10 +152,14 @@ public class MainActivity extends Activity {
             tile.setOrientation(1);
             tile.setGravity(Gravity.CENTER);
             tile.setPadding(dp(4),dp(9),dp(4),dp(9));
-            tile.setBackground(round(Color.WHITE,dp(13)));
 
-            tile.addView(txt(icons[i],25,accent,true));
-            tile.addView(txt(c,11,ink,true));
+            int tileColor=c.equals(selected)?gold:Color.WHITE;
+            int textColor=c.equals(selected)?Color.WHITE:ink;
+
+            tile.setBackground(round(tileColor,dp(13)));
+
+            tile.addView(txt(icons[i],25,c.equals(selected)?Color.WHITE:accent,true));
+            tile.addView(txt(c,11,textColor,true));
 
             GridLayout.LayoutParams gp=new GridLayout.LayoutParams();
             gp.width=0;
@@ -168,7 +171,10 @@ public class MainActivity extends Activity {
 
             tile.setOnClickListener(v->{
                 selected=c;
-                render();
+
+                Intent in=new Intent(MainActivity.this,CategoryActivity.class);
+                in.putExtra("type",c);
+                startActivity(in);
             });
         }
 
@@ -228,19 +234,12 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(intent,VOICE_SEARCH);
         } catch(Exception e) {
-            Toast.makeText(
-                this,
-                "تشخیص گفتار روی این دستگاه در دسترس نیست",
-                Toast.LENGTH_LONG
-            ).show();
+            Toast.makeText(this,"تشخیص گفتار روی این دستگاه در دسترس نیست",Toast.LENGTH_LONG).show();
         }
     }
 
     void addContact(LinearLayout parent,String name,String phone) {
-        TextView contact=txt(
-            "ارتباط با "+name+"  |  "+phone,
-            13,accent,true
-        );
+        TextView contact=txt("ارتباط با "+name+"  |  "+phone,13,accent,true);
         contact.setGravity(Gravity.CENTER);
         contact.setPadding(0,dp(5),0,dp(5));
 
