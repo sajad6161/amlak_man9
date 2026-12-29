@@ -7,24 +7,37 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.RecognizerIntent;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
     LinearLayout list,root;
     EditText search;
+
     String selected="همه املاک";
     double minPrice=0,maxPrice=Double.MAX_VALUE,minArea=0,maxArea=Double.MAX_VALUE;
 
-    final String[] cats={"همه املاک","اجاره مسکونی","فروش مسکونی","فروش تجاری","اجاره تجاری","زمین و کلنگی"};
+    final String[] cats={
+        "همه املاک","اجاره مسکونی","فروش مسکونی",
+        "فروش تجاری","اجاره تجاری","زمین و کلنگی"
+    };
+
     final String[] icons={"⌂","⌂","▣","▤","▥","△"};
 
-    int navy=0xFF111D30,gold=0xFFC7A35B,cream=0xFFF7F5F0,ink=0xFF242B34;
+    final int navy=0xFF111D30;
+    final int gold=0xFFC7A35B;
+    int cream=0xFFF7F5F0;
+    int ink=0xFF242B34;
+    int accent=0xFFC7A35B;
+
+    static final int VOICE_SEARCH=77;
 
     @Override
     public void onCreate(Bundle b) {
@@ -32,14 +45,20 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(navy);
         getWindow().setNavigationBarColor(navy);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
         if(!AccessControl.requireAccess(this)) return;
         build();
     }
 
     void build() {
-        boolean light=getSharedPreferences("amlak_ui",0).getBoolean("light",false);
-        if(light){cream=Color.WHITE;ink=0xFF242B34;}
-        else{cream=0xFFF7F5F0;ink=0xFF242B34;}
+        android.content.SharedPreferences prefs=getSharedPreferences("amlak_ui",0);
+
+        boolean light=prefs.getBoolean("light",false);
+        int theme=prefs.getInt("accent",0);
+
+        cream=light?Color.WHITE:0xFFF7F5F0;
+        ink=0xFF242B34;
+        accent=theme==1?0xFF2878B8:0xFFC7A35B;
 
         root=new LinearLayout(this);
         root.setOrientation(1);
@@ -53,7 +72,7 @@ public class MainActivity extends Activity {
 
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16),dp(14),dp(16),dp(14));
+        header.setPadding(dp(12),dp(14),dp(12),dp(14));
         header.setBackground(round(navy,dp(18)));
 
         LinearLayout brand=new LinearLayout(this);
@@ -63,22 +82,42 @@ public class MainActivity extends Activity {
 
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
 
-        Button admin=button("⚙ مدیر",gold,navy);
+        Button admin=button("⚙ مدیر",accent,Color.WHITE);
         header.addView(admin);
         admin.setOnClickListener(v->AccessControl.showAdmin(this));
+
+        Button settings=button("⋮",navy,Color.WHITE);
+        settings.setTextSize(23);
+        header.addView(settings);
+        settings.setOnClickListener(v->showSettings(settings));
+
         content.addView(header);
 
         TextView welcome=txt("ملک مناسب خود را پیدا کنید",19,ink,true);
         welcome.setPadding(dp(3),dp(18),dp(3),dp(10));
         content.addView(welcome);
 
+        LinearLayout searchRow=new LinearLayout(this);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+
         search=new EditText(this);
         search.setSingleLine(true);
-        search.setHint("عنوان، آدرس، قیمت، متراژ یا شماره تماس");
+        search.setHint("نام ملک، محله یا مکان را جست‌وجو کنید");
         search.setTextSize(14);
         search.setPadding(dp(14),dp(11),dp(14),dp(11));
         search.setBackground(round(Color.WHITE,dp(13)));
-        content.addView(search);
+
+        searchRow.addView(search,new LinearLayout.LayoutParams(0,dp(52),1));
+
+        Button mic=button("🎙",accent,Color.WHITE);
+        mic.setTextSize(20);
+        LinearLayout.LayoutParams micParams=new LinearLayout.LayoutParams(dp(58),dp(52));
+        micParams.setMargins(dp(6),0,0,0);
+        searchRow.addView(mic,micParams);
+
+        mic.setOnClickListener(v->startVoiceSearch());
+
+        content.addView(searchRow);
 
         LinearLayout filterRow=new LinearLayout(this);
         filterRow.setPadding(0,dp(7),0,dp(5));
@@ -98,6 +137,7 @@ public class MainActivity extends Activity {
             maxPrice=Double.MAX_VALUE;
             minArea=0;
             maxArea=Double.MAX_VALUE;
+            search.setText("");
             render();
         });
 
@@ -115,7 +155,7 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(4),dp(9),dp(4),dp(9));
             tile.setBackground(round(Color.WHITE,dp(13)));
 
-            tile.addView(txt(icons[i],25,gold,true));
+            tile.addView(txt(icons[i],25,accent,true));
             tile.addView(txt(c,11,ink,true));
 
             GridLayout.LayoutParams gp=new GridLayout.LayoutParams();
@@ -160,26 +200,10 @@ public class MainActivity extends Activity {
 
         root.addView(page,new LinearLayout.LayoutParams(-1,0,1));
 
-        TextView contact=txt(
-            "ارتباط با مدیر  |  مهندس شیرزاد  |  09215464521",
-            13,gold,true
-        );
+        addContact(root,"مهندس شیرزاد","09215464521");
+        addContact(root,"مهندس نیاستی","09112962602");
+        addContact(root,"مهندس نیاستی","09117899099");
 
-        contact.setGravity(Gravity.CENTER);
-        contact.setPadding(0,dp(10),0,dp(4));
-
-        contact.setOnClickListener(v->
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("ارتباط با مهندس شیرزاد")
-                .setItems(new String[]{"تماس تلفنی","ارسال پیامک"},(d,w)->
-                    startActivity(new Intent(
-                        w==0?Intent.ACTION_DIAL:Intent.ACTION_SENDTO,
-                        Uri.parse((w==0?"tel:":"smsto:")+"09215464521")
-                    ))
-                ).show()
-        );
-
-        root.addView(contact);
         setContentView(root);
 
         search.addTextChangedListener(new android.text.TextWatcher(){
@@ -189,6 +213,87 @@ public class MainActivity extends Activity {
         });
 
         render();
+    }
+
+    void startVoiceSearch() {
+        Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(
+            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+        );
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"fa-IR");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"fa-IR");
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT,"نام ملک یا مکان موردنظر را بگویید");
+
+        try {
+            startActivityForResult(intent,VOICE_SEARCH);
+        } catch(Exception e) {
+            Toast.makeText(
+                this,
+                "تشخیص گفتار روی این دستگاه در دسترس نیست",
+                Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    void addContact(LinearLayout parent,String name,String phone) {
+        TextView contact=txt(
+            "ارتباط با "+name+"  |  "+phone,
+            13,accent,true
+        );
+        contact.setGravity(Gravity.CENTER);
+        contact.setPadding(0,dp(5),0,dp(5));
+
+        contact.setOnClickListener(v->{
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("ارتباط با "+name)
+                .setItems(new String[]{"تماس تلفنی","ارسال پیامک"},(d,w)->{
+                    Intent in=new Intent(
+                        w==0?Intent.ACTION_DIAL:Intent.ACTION_SENDTO,
+                        Uri.parse((w==0?"tel:":"smsto:")+phone)
+                    );
+                    startActivity(in);
+                })
+                .setNegativeButton("بستن",null)
+                .show();
+        });
+
+        parent.addView(contact);
+    }
+
+    void showSettings(View anchor) {
+        PopupMenu menu=new PopupMenu(this,anchor);
+
+        menu.getMenu().add("حالت روشن");
+        menu.getMenu().add("حالت تیره");
+        menu.getMenu().add("رنگ طلایی");
+        menu.getMenu().add("رنگ آبی");
+        menu.getMenu().add("بازنشانی تنظیمات");
+
+        menu.setOnMenuItemClickListener(item->{
+            String choice=item.getTitle().toString();
+
+            android.content.SharedPreferences.Editor editor=
+                getSharedPreferences("amlak_ui",0).edit();
+
+            if(choice.equals("حالت روشن")) {
+                editor.putBoolean("light",true);
+            } else if(choice.equals("حالت تیره")) {
+                editor.putBoolean("light",false);
+            } else if(choice.equals("رنگ طلایی")) {
+                editor.putInt("accent",0);
+            } else if(choice.equals("رنگ آبی")) {
+                editor.putInt("accent",1);
+            } else {
+                editor.clear();
+            }
+
+            editor.apply();
+            build();
+            return true;
+        });
+
+        menu.show();
     }
 
     EditText number(String hint) {
@@ -294,6 +399,21 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req,int res,Intent data) {
         super.onActivityResult(req,res,data);
+
+        if(req==VOICE_SEARCH) {
+            if(res==RESULT_OK&&data!=null) {
+                ArrayList<String> matches=data.getStringArrayListExtra(
+                    RecognizerIntent.EXTRA_RESULTS
+                );
+
+                if(matches!=null&&!matches.isEmpty()&&search!=null) {
+                    search.setText(matches.get(0));
+                    search.setSelection(search.getText().length());
+                }
+            }
+            return;
+        }
+
         if(BackupManager.handle(this,req,res,data))return;
     }
 
@@ -321,7 +441,8 @@ public class MainActivity extends Activity {
 
             String hay=(o.optString("title")+" "+o.optString("address")+" "+
                 o.optString("phone")+" "+o.optString("price")+" "+
-                o.optString("area")).toLowerCase(Locale.ROOT);
+                o.optString("area")+" "+o.optString("notes"))
+                .toLowerCase(Locale.ROOT);
 
             if(!hay.contains(q))continue;
 
@@ -381,11 +502,14 @@ public class MainActivity extends Activity {
                 startActivity(in);
             });
 
-            Button call=button("تماس",gold,navy);
+            Button call=button("تماس",accent,Color.WHITE);
             call.setOnClickListener(v->{
                 String p=o.optString("phone");
                 if(!p.isEmpty())
-                    startActivity(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(p))));
+                    startActivity(new Intent(
+                        Intent.ACTION_DIAL,
+                        Uri.parse("tel:"+Uri.encode(p))
+                    ));
             });
 
             Button del=button("حذف",0xFFF2E9E5,0xFF8A352A);
