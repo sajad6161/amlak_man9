@@ -1,4 +1,3 @@
-```java
 package com.example.amlak;
 
 import android.app.Activity;
@@ -6,9 +5,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.widget.Toast;
 
-/**
- * موقتاً بدون سیستم کد تأیید و فعال‌سازی
- */
 public final class AccessControl {
 
     private static final String PREF = "amlak_access_v3";
@@ -35,4 +31,3 @@ public final class AccessControl {
         Toast.makeText(a, "پنل مدیریت", Toast.LENGTH_SHORT).show();
     }
 }
-```
