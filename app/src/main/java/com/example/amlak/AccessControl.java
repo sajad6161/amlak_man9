@@ -41,39 +41,28 @@ public final class AccessControl {
     }
 
     public static void showAdmin(Activity a) {
-
         if (!BuildConfig.IS_OWNER) {
             Toast.makeText(a, "دسترسی مدیر ندارید",
                     Toast.LENGTH_SHORT).show();
             return;
         }
 
-        if (!AccessKeyManager.createOwnerKey()) {
-            Toast.makeText(a, "ساخت کلید مالک ناموفق بود",
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-
         String[] options = {
-                "ساخت کد فعال‌سازی کاربر",
+                "ساخت کد فعال‌سازی",
                 "نمایش کلید عمومی مالک"
         };
 
         new AlertDialog.Builder(a)
                 .setTitle("پنل مدیریت املاک")
                 .setItems(options, (dialog, which) -> {
-                    if (which == 0) {
-                        createUserCode(a);
-                    } else {
-                        showPublicKey(a);
-                    }
+                    if (which == 0) createUserCode(a);
+                    else showPublicKey(a);
                 })
                 .setNegativeButton("بستن", null)
                 .show();
     }
 
     private static void createUserCode(Activity a) {
-
         EditText phone = new EditText(a);
         phone.setHint("شماره موبایل کاربر");
         phone.setSingleLine(true);
@@ -81,25 +70,21 @@ public final class AccessControl {
 
         new AlertDialog.Builder(a)
                 .setTitle("ساخت کد فعال‌سازی")
-                .setMessage("شماره موبایل کاربر را وارد کنید:")
+                .setMessage("شماره موبایل را وارد کنید:")
                 .setView(phone)
                 .setPositiveButton("تولید کد", (dialog, which) -> {
-
-                    String number = phone.getText()
-                            .toString().trim();
+                    String number = phone.getText().toString().trim();
 
                     if (number.isEmpty()) {
-                        Toast.makeText(a,
-                                "شماره موبایل را وارد کنید",
+                        Toast.makeText(a, "شماره را وارد کنید",
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     String code = AccessKeyManager.signPhone(number);
 
-                    if (code == null) {
-                        Toast.makeText(a,
-                                "تولید کد ناموفق بود",
+                    if (code == null || code.length() != 8) {
+                        Toast.makeText(a, "ساخت کد ناموفق بود",
                                 Toast.LENGTH_LONG).show();
                         return;
                     }
@@ -124,13 +109,12 @@ public final class AccessControl {
         EditText result = new EditText(a);
         result.setText(code);
         result.setTextIsSelectable(true);
-        result.setSingleLine(false);
-        result.setMinLines(3);
+        result.setSingleLine(true);
         layout.addView(result);
 
         new AlertDialog.Builder(a)
-                .setTitle("کد فعال‌سازی آماده شد")
-                .setMessage("این کد را برای همین کاربر ارسال کنید.")
+                .setTitle("کد ۸ کاراکتری فعال‌سازی")
+                .setMessage("این کد را برای کاربر ارسال کنید.")
                 .setView(layout)
                 .setPositiveButton("کپی کد", (dialog, which) -> {
                     ClipboardManager clipboard =
@@ -140,9 +124,7 @@ public final class AccessControl {
                     if (clipboard != null) {
                         clipboard.setPrimaryClip(
                                 ClipData.newPlainText("Activation Code", code));
-
-                        Toast.makeText(a,
-                                "کد کپی شد",
+                        Toast.makeText(a, "کد کپی شد",
                                 Toast.LENGTH_SHORT).show();
                     }
                 })
@@ -151,43 +133,8 @@ public final class AccessControl {
     }
 
     private static void showPublicKey(Activity a) {
-
-        String publicKey = AccessKeyManager.getPublicKey();
-
-        if (publicKey == null) {
-            Toast.makeText(a,
-                    "دریافت کلید عمومی ناموفق بود",
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        EditText field = new EditText(a);
-        field.setText(publicKey);
-        field.setTextIsSelectable(true);
-        field.setSingleLine(false);
-        field.setMinLines(4);
-
-        new AlertDialog.Builder(a)
-                .setTitle("کلید عمومی مالک")
-                .setMessage("این کلید برای اعتبارسنجی کد کاربران است.")
-                .setView(field)
-                .setPositiveButton("کپی کلید", (dialog, which) -> {
-
-                    ClipboardManager clipboard =
-                            (ClipboardManager) a.getSystemService(
-                                    Context.CLIPBOARD_SERVICE);
-
-                    if (clipboard != null) {
-                        clipboard.setPrimaryClip(
-                                ClipData.newPlainText(
-                                        "Owner Public Key", publicKey));
-
-                        Toast.makeText(a,
-                                "کلید عمومی کپی شد",
-                                Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .setNegativeButton("بستن", null)
-                .show();
+        Toast.makeText(a,
+                "در روش جدید نیازی به کلید عمومی نیست.",
+                Toast.LENGTH_LONG).show();
     }
 }
