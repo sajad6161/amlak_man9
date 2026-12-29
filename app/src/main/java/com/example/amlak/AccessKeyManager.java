@@ -1,95 +1,56 @@
-
 package com.example.amlak;
 
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.KeyStore;
-import java.security.PrivateKey;
-import java.security.Signature;
-import java.security.spec.MGF1ParameterSpec;
-import java.util.Calendar;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 public final class AccessKeyManager {
 
-    private static final String KEY_ALIAS = "amlak_owner_key";
+    private static final String SECRET =
+            "Amlak-Private-Activation-Key-2026-ChangeMe";
+
+    private static final String CHARS =
+            "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private AccessKeyManager() {}
 
-    public static boolean createOwnerKey() {
-        try {
-            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
-
-            if (ks.containsAlias(KEY_ALIAS)) return true;
-
-            Calendar start = Calendar.getInstance();
-            Calendar end = Calendar.getInstance();
-            end.add(Calendar.YEAR, 20);
-
-            KeyPairGenerator generator = KeyPairGenerator.getInstance(
-                    KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore");
-
-            generator.initialize(
-                    new KeyGenParameterSpec.Builder(
-                            KEY_ALIAS,
-                            KeyProperties.PURPOSE_SIGN |
-                                    KeyProperties.PURPOSE_VERIFY)
-                            .setKeySize(2048)
-                            .setDigests(KeyProperties.DIGEST_SHA256)
-                            .setCertificateSubject(
-                                    new javax.security.auth.x500.X500Principal(
-                                            "CN=Amlak Owner"))
-                            .setCertificateSerialNumber(
-                                    java.math.BigInteger.ONE)
-                            .setCertificateNotBefore(start.getTime())
-                            .setCertificateNotAfter(end.getTime())
-                            .build());
-
-            generator.generateKeyPair();
-            return true;
-
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    public static String getPublicKey() {
-        try {
-            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
-
-            java.security.cert.Certificate cert =
-                    ks.getCertificate(KEY_ALIAS);
-
-            if (cert == null) return null;
-
-            return Base64.encodeToString(
-                    cert.getPublicKey().getEncoded(),
-                    Base64.NO_WRAP);
-
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
     public static String signPhone(String phone) {
         try {
-            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
+            if (phone == null || phone.trim().isEmpty()) {
+                return null;
+            }
 
-            PrivateKey key = (PrivateKey) ks.getKey(KEY_ALIAS, null);
-            if (key == null || phone == null) return null;
+            String number = phone.trim();
 
-            Signature signature = Signature.getInstance("SHA256withRSA");
-            signature.initSign(key);
-            signature.update(phone.trim().getBytes("UTF-8"));
+            // دو کاراکتر تصادفی برای امکان صدور کد جدید
+            String nonce = randomChars(2);
 
-            return Base64.encodeToString(
-                    signature.sign(), Base64.NO_WRAP);
+            // امضای اختصاصی شماره و nonce
+            String message = number + "|" + nonce;
+
+            Mac mac = Mac.getInstance("HmacSHA256");
+
+            SecretKeySpec key = new SecretKeySpec(
+                    SECRET.getBytes(StandardCharsets.UTF_8),
+                    "HmacSHA256");
+
+            mac.init(key);
+
+            byte[] hash = mac.doFinal(
+                    message.getBytes(StandardCharsets.UTF_8));
+
+            String encoded = Base64.encodeToString(
+                    hash, Base64.NO_WRAP | Base64.NO_PADDING |
+                    Base64.URL_SAFE);
+
+            String tag = encodeHash(hash);
+
+            return nonce + tag;
 
         } catch (Exception e) {
             return null;
@@ -97,23 +58,77 @@ public final class AccessKeyManager {
     }
 
     public static boolean verifyPhone(
-            String phone, String code, String publicKey) {
+            String phone, String code, String ignored) {
 
         try {
-            java.security.PublicKey key =
-                    java.security.KeyFactory.getInstance("RSA")
-                    .generatePublic(
-                            new java.security.spec.X509EncodedKeySpec(
-                                    Base64.decode(publicKey, Base64.DEFAULT)));
+            if (phone == null || code == null) return false;
 
-            Signature signature = Signature.getInstance("SHA256withRSA");
-            signature.initVerify(key);
-            signature.update(phone.trim().getBytes("UTF-8"));
+            String number = phone.trim();
+            String value = code.trim().toUpperCase();
 
-            return signature.verify(Base64.decode(code, Base64.DEFAULT));
+            if (value.length() != 8) return false;
+
+            String nonce = value.substring(0, 2);
+            String expected = createTag(number, nonce);
+
+            return expected != null &&
+                    expected.equals(value.substring(2));
 
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static String createTag(String phone, String nonce) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+
+            mac.init(new SecretKeySpec(
+                    SECRET.getBytes(StandardCharsets.UTF_8),
+                    "HmacSHA256"));
+
+            byte[] hash = mac.doFinal(
+                    (phone + "|" + nonce)
+                            .getBytes(StandardCharsets.UTF_8));
+
+            return encodeHash(hash);
+
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String encodeHash(byte[] hash) {
+
+        StringBuilder result = new StringBuilder();
+
+        int buffer = 0;
+        int bits = 0;
+
+        for (byte b : hash) {
+            buffer = (buffer << 8) | (b & 255);
+            bits += 8;
+
+            while (bits >= 5 && result.length() < 6) {
+                bits -= 5;
+                int index = (buffer >> bits) & 31;
+                result.append(CHARS.charAt(index));
+            }
+
+            if (result.length() == 6) break;
+        }
+
+        return result.toString();
+    }
+
+    private static String randomChars(int count) {
+        StringBuilder result = new StringBuilder();
+
+        for (int i = 0; i < count; i++) {
+            result.append(CHARS.charAt(
+                    RANDOM.nextInt(CHARS.length())));
+        }
+
+        return result.toString();
     }
 }
