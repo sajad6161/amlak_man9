@@ -1,13 +1,38 @@
-plugins { id 'com.android.application' }
+
+plugins {
+    id 'com.android.application'
+}
 
 android {
     namespace 'com.example.amlak'
     compileSdk 35
+
+    buildFeatures {
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId 'com.example.amlak'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '3.0-offline'
+        versionCode 4
+        versionName '4.0'
+    }
+
+    flavorDimensions 'access'
+
+    productFlavors {
+        owner {
+            dimension 'access'
+            applicationIdSuffix '.owner'
+            versionNameSuffix '-owner'
+            buildConfigField 'boolean', 'IS_OWNER', 'true'
+        }
+
+        user {
+            dimension 'access'
+            versionNameSuffix '-user'
+            buildConfigField 'boolean', 'IS_OWNER', 'false'
+        }
     }
 }
