@@ -15,6 +15,10 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
+            android:name=".ActivationActivity"
+            android:exported="false"/>
+
+        <activity
             android:name=".PropertyFormActivity"
             android:exported="false"/>
 
