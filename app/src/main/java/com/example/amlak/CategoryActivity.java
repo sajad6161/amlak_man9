@@ -1,15 +1,18 @@
-
 package com.example.amlak;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
+import android.net.Uri;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.Locale;
+import java.io.File;
 
 public class CategoryActivity extends Activity {
 
@@ -19,6 +22,7 @@ public class CategoryActivity extends Activity {
 
     int gold = 0xFFC7A35B;
     int navy = 0xFF111D30;
+    int ink = 0xFF242B34;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -31,34 +35,56 @@ public class CategoryActivity extends Activity {
         getWindow().setStatusBarColor(navy);
         getWindow().setNavigationBarColor(navy);
 
+        buildPage();
+    }
+
+    void buildPage() {
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(1);
-        root.setPadding(16, 16, 16, 12);
+        root.setPadding(dp(14), dp(12), dp(14), dp(10));
         root.setBackgroundColor(0xFFF7F5F0);
 
-        TextView title = new TextView(this);
-        title.setText("✦  " + category);
-        title.setTextSize(21);
-        title.setTextColor(Color.WHITE);
+        TextView title = txt("✦  " + category, 22, Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(10, 18, 10, 18);
-        title.setBackgroundColor(gold);
+        title.setPadding(10, dp(18), 10, dp(18));
+        title.setBackground(round(gold, dp(16)));
         root.addView(title);
+
+        TextView back = txt("‹  بازگشت به صفحه اصلی", 14, navy, true);
+        back.setPadding(5, dp(12), 5, dp(12));
+        back.setOnClickListener(v -> finish());
+        root.addView(back);
+
+        LinearLayout searchRow = new LinearLayout(this);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
 
         search = new EditText(this);
         search.setSingleLine(true);
-        search.setTextSize(15);
+        search.setTextSize(14);
         search.setHint("جست‌وجو در " + category);
-        search.setPadding(14, 12, 14, 12);
-        root.addView(search);
+        search.setPadding(dp(12), dp(10), dp(12), dp(10));
+        search.setBackground(round(Color.WHITE, dp(12)));
 
-        TextView back = new TextView(this);
-        back.setText("‹  بازگشت به صفحه اصلی");
-        back.setTextSize(15);
-        back.setTextColor(navy);
-        back.setPadding(8, 14, 8, 14);
-        back.setOnClickListener(v -> finish());
-        root.addView(back);
+        searchRow.addView(search, new LinearLayout.LayoutParams(0, dp(52), 1));
+
+        Button add = button("＋ ثبت ملک", gold, Color.WHITE);
+        LinearLayout.LayoutParams addParams =
+            new LinearLayout.LayoutParams(dp(125), dp(52));
+        addParams.setMargins(dp(6), 0, 0, 0);
+        searchRow.addView(add, addParams);
+
+        add.setOnClickListener(v -> {
+            Intent in = new Intent(this, PropertyFormActivity.class);
+            in.putExtra("type", category);
+            startActivity(in);
+        });
+
+        root.addView(searchRow);
+
+        TextView heading = txt("آگهی‌های " + category, 18, ink, true);
+        heading.setPadding(2, dp(16), 2, dp(8));
+        root.addView(heading);
 
         ScrollView scroll = new ScrollView(this);
         list = new LinearLayout(this);
@@ -83,6 +109,8 @@ public class CategoryActivity extends Activity {
     }
 
     void render() {
+        if (list == null) return;
+
         list.removeAllViews();
 
         JSONArray data = PropertyStorage.getProperties(this);
@@ -113,45 +141,135 @@ public class CategoryActivity extends Activity {
 
             count++;
 
-            TextView item = new TextView(this);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(1);
+            card.setPadding(dp(11), dp(11), dp(11), dp(11));
+            card.setBackground(round(Color.WHITE, dp(15)));
 
-            item.setText(
+            LinearLayout.LayoutParams cp =
+                new LinearLayout.LayoutParams(-1, -2);
+            cp.setMargins(0, dp(5), 0, dp(9));
+            card.setLayoutParams(cp);
+
+            ImageView image = new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            image.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(155)));
+
+            String photo = o.optString("photo", "");
+
+            if (photo.isEmpty() && o.optJSONArray("photos") != null &&
+                o.optJSONArray("photos").length() > 0) {
+                photo = o.optJSONArray("photos").optString(0);
+            }
+
+            try {
+                if (photo.startsWith("content://")) {
+                    image.setImageURI(Uri.parse(photo));
+                } else if (photo.startsWith("/")) {
+                    image.setImageURI(Uri.fromFile(new File(photo)));
+                } else {
+                    image.setImageResource(R.drawable.property_placeholder);
+                }
+            } catch (Exception e) {
+                image.setImageResource(R.drawable.property_placeholder);
+            }
+
+            card.addView(image);
+
+            TextView info = txt(
                 o.optString("title") + "\n" +
-                type + "\n" +
-                "قیمت: " + o.optString("price") + "\n" +
+                type + "  |  " + o.optString("price") + "\n" +
                 "آدرس: " + o.optString("address") + "\n" +
-                "متراژ: " + o.optString("area") + " متر\n" +
-                "تلفن: " + o.optString("phone")
+                "متراژ: " + o.optString("area") + " متر  |  اتاق: " +
+                o.optString("rooms") + "\n" +
+                "تماس: " + o.optString("phone"),
+                14, ink, false
             );
 
-            item.setTextSize(15);
-            item.setTextColor(navy);
-            item.setPadding(16, 18, 16, 18);
+            info.setPadding(0, dp(10), 0, dp(8));
+            card.addView(info);
 
-            android.graphics.drawable.GradientDrawable bg =
-                new android.graphics.drawable.GradientDrawable();
+            LinearLayout actions = new LinearLayout(this);
+            final int ix = i;
 
-            bg.setColor(Color.WHITE);
-            bg.setCornerRadius(18);
-            bg.setStroke(2, 0xFFE8E1D4);
+            Button edit = button("ویرایش", navy, Color.WHITE);
+            edit.setOnClickListener(v -> {
+                Intent in = new Intent(this, PropertyFormActivity.class);
+                in.putExtra("index", ix);
+                startActivity(in);
+            });
 
-            item.setBackground(bg);
+            Button call = button("تماس", gold, Color.WHITE);
+            call.setOnClickListener(v -> {
+                String p = o.optString("phone");
+                if (!p.isEmpty()) {
+                    startActivity(new Intent(
+                        Intent.ACTION_DIAL,
+                        Uri.parse("tel:" + Uri.encode(p))
+                    ));
+                }
+            });
 
-            LinearLayout.LayoutParams lp =
-                new LinearLayout.LayoutParams(-1, -2);
+            Button del = button("حذف", 0xFFF2E9E5, 0xFF8A352A);
+            del.setOnClickListener(v ->
+                new android.app.AlertDialog.Builder(this)
+                    .setMessage("این آگهی حذف شود؟")
+                    .setNegativeButton("انصراف", null)
+                    .setPositiveButton("حذف", (d, w) -> {
+                        PropertyStorage.deleteProperty(this, ix);
+                        render();
+                    }).show()
+            );
 
-            lp.setMargins(0, 8, 0, 8);
-            list.addView(item, lp);
+            actions.addView(edit, new LinearLayout.LayoutParams(0, -2, 1));
+            actions.addView(call, new LinearLayout.LayoutParams(0, -2, 1));
+            actions.addView(del, new LinearLayout.LayoutParams(0, -2, 1));
+
+            card.addView(actions);
+            list.addView(card);
         }
 
         if (count == 0) {
-            TextView empty = new TextView(this);
-            empty.setText("در این دسته آگهی‌ای پیدا نشد.");
-            empty.setTextSize(15);
+            TextView empty = txt(
+                "هنوز آگهی‌ای در این دسته ثبت نشده است.",
+                15, ink, false
+            );
             empty.setGravity(Gravity.CENTER);
-            empty.setPadding(10, 35, 10, 35);
+            empty.setPadding(0, dp(35), 0, dp(35));
             list.addView(empty);
         }
+    }
+
+    int dp(int x) {
+        return (int)(x * getResources().getDisplayMetrics().density + .5f);
+    }
+
+    TextView txt(String s, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(null, Typeface.BOLD);
+        return t;
+    }
+
+    android.graphics.drawable.GradientDrawable round(int color, int radius) {
+        android.graphics.drawable.GradientDrawable d =
+            new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        d.setStroke(dp(1), 0xFFE8E1D4);
+        return d;
+    }
+
+    Button button(String text, int bg, int fg) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(12);
+        b.setTextColor(fg);
+        b.setAllCaps(false);
+        b.setBackground(round(bg, dp(12)));
+        return b;
     }
 
     @Override
