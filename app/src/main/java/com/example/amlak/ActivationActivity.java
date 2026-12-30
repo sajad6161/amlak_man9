@@ -2,11 +2,13 @@ package com.example.amlak;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
@@ -34,8 +36,8 @@ public class ActivationActivity extends Activity {
         getWindow().setStatusBarColor(Color.rgb(245, 245, 245));
         getWindow().setNavigationBarColor(Color.rgb(245, 245, 245));
         getWindow().getDecorView().setSystemUiVisibility(
-                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
-                android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         );
 
         LinearLayout root = new LinearLayout(this);
@@ -53,10 +55,11 @@ public class ActivationActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("برای ورود، شماره موبایل و کد اختصاصی را وارد کنید");
+        subtitle.setText("برای ورود، شماره موبایل و کد اختصاصی ۸ کاراکتری را وارد کنید");
         subtitle.setTextColor(Color.DKGRAY);
         subtitle.setTextSize(14);
         subtitle.setGravity(Gravity.CENTER);
+
         LinearLayout.LayoutParams subParams =
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -83,7 +86,8 @@ public class ActivationActivity extends Activity {
         EditText code = new EditText(this);
         code.setHint("کد اختصاصی فعال‌سازی");
         code.setSingleLine(true);
-        code.setInputType( android.text.InputType.TYPE_CLASS_TEXT |
+        code.setInputType(
+                android.text.InputType.TYPE_CLASS_TEXT |
                 android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         code.setTextColor(Color.BLACK);
         code.setHintTextColor(Color.GRAY);
@@ -102,7 +106,8 @@ public class ActivationActivity extends Activity {
         activate.setTextColor(Color.WHITE);
         activate.setTextSize(18);
         activate.setTypeface(null, Typeface.BOLD);
-        activate.setBackground(shape(Color.rgb(190, 145, 35),
+        activate.setBackground(shape(
+                Color.rgb(190, 145, 35),
                 Color.rgb(160, 115, 20)));
 
         LinearLayout.LayoutParams buttonParams =
@@ -114,10 +119,16 @@ public class ActivationActivity extends Activity {
 
         activate.setOnClickListener(v -> {
             String p = phone.getText().toString().trim();
-            String c = code.getText().toString().trim();
+            String c = code.getText().toString().trim().toUpperCase();
 
             if (p.isEmpty() || c.isEmpty()) {
                 Toast.makeText(this, "شماره و کد را وارد کنید",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            if (c.length() != 8) {
+                Toast.makeText(this, "کد باید ۸ کاراکتر باشد",
                         Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -128,27 +139,49 @@ public class ActivationActivity extends Activity {
                 return;
             }
 
-            if (AccessKeyManager.verifyPhone(p, c, PUBLIC_KEY)) {
-
-                getSharedPreferences(PREF, MODE_PRIVATE)
-                        .edit()
-                        .putBoolean("activated", true)
-                        .putString("phone", p)
-                        .apply();
-
-                Toast.makeText(this, "فعال‌سازی موفق بود",
-                        Toast.LENGTH_SHORT).show();
-
-                Intent intent = new Intent(this, MainActivity.class);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
-                        Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                startActivity(intent);
-                finish();
-
-            } else {
+            if (!AccessKeyManager.verifyPhone(p, c, PUBLIC_KEY)) {
                 Toast.makeText(this, "شماره یا کد اشتباه است",
                         Toast.LENGTH_LONG).show();
+                return;
             }
+
+            SharedPreferences pref =
+                    getSharedPreferences(PREF, MODE_PRIVATE);
+
+            String previousCode = pref.getString("last_activation_code", "");
+
+            if (c.equals(previousCode)) {
+                Toast.makeText(this,
+                        "این کد قبلاً در این گوشی استفاده شده است. کد جدید بگیرید.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            long now = System.currentTimeMillis();
+
+            boolean saved = pref.edit()
+                    .putBoolean("activated", true)
+                    .putString("phone", p)
+                    .putString("last_activation_code", c)
+                    .putLong("activated_at", now)
+                    .putInt("activation_version", 2)
+                    .commit();
+
+            if (!saved) {
+                Toast.makeText(this,
+                        "ذخیره فعال‌سازی انجام نشد. دوباره تلاش کنید.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            Toast.makeText(this, "فعال‌سازی موفق بود؛ اعتبار ۶۰ روزه آغاز شد.",
+                    Toast.LENGTH_LONG).show();
+
+            Intent intent = new Intent(this, MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
         });
     }
 }
