@@ -15,6 +15,8 @@ import android.widget.Toast;
 public final class AccessControl {
 
     private static final String PREF = "amlak_access_v3";
+    private static final long VALIDITY =
+            60L * 24 * 60 * 60 * 1000;
 
     private AccessControl() {}
 
@@ -28,7 +30,27 @@ public final class AccessControl {
 
     public static boolean isActivated(Context c) {
         if (BuildConfig.IS_OWNER) return true;
-        return p(c).getBoolean("activated", false);
+
+        SharedPreferences pref = p(c);
+
+        if (!pref.getBoolean("activated", false)) return false;
+
+        // فقط فعال‌سازی با سیستم جدید پذیرفته می‌شود
+        if (pref.getInt("activation_version", 0) != 2) {
+            return false;
+        }
+
+        long activatedAt = pref.getLong("activated_at", 0);
+
+        if (activatedAt <= 0) return false;
+
+        long now = System.currentTimeMillis();
+
+        if (now < activatedAt) return false;
+
+        if (now - activatedAt >= VALIDITY) return false;
+
+        return true;
     }
 
     public static boolean requireAccess(Activity a) {
@@ -114,7 +136,7 @@ public final class AccessControl {
 
         new AlertDialog.Builder(a)
                 .setTitle("کد ۸ کاراکتری فعال‌سازی")
-                .setMessage("این کد را برای کاربر ارسال کنید.")
+                .setMessage("اعتبار ۶۰ روز از زمان ورود کد توسط کاربر آغاز می‌شود.")
                 .setView(layout)
                 .setPositiveButton("کپی کد", (dialog, which) -> {
                     ClipboardManager clipboard =
