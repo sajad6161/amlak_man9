@@ -9,16 +9,23 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import android.net.Uri;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
+
 import java.util.Locale;
 import java.io.File;
+import java.util.HashSet;
+import java.util.Set;
 
 public class CategoryActivity extends Activity {
 
     String category = "";
     LinearLayout list;
     EditText search;
+    TextView selectedCount;
+
+    Set<Integer> selectedProperties = new HashSet<>();
 
     int gold = 0xFFC7A35B;
     int navy = 0xFF111D30;
@@ -66,11 +73,14 @@ public class CategoryActivity extends Activity {
         search.setPadding(dp(12), dp(10), dp(12), dp(10));
         search.setBackground(round(Color.WHITE, dp(12)));
 
-        searchRow.addView(search, new LinearLayout.LayoutParams(0, dp(52), 1));
+        searchRow.addView(search,
+                new LinearLayout.LayoutParams(0, dp(52), 1));
 
         Button add = button("＋ ثبت ملک", gold, Color.WHITE);
+
         LinearLayout.LayoutParams addParams =
-            new LinearLayout.LayoutParams(dp(125), dp(52));
+                new LinearLayout.LayoutParams(dp(125), dp(52));
+
         addParams.setMargins(dp(6), 0, 0, 0);
         searchRow.addView(add, addParams);
 
@@ -82,8 +92,65 @@ public class CategoryActivity extends Activity {
 
         root.addView(searchRow);
 
+        LinearLayout transferRow = new LinearLayout(this);
+        transferRow.setGravity(Gravity.CENTER_VERTICAL);
+        transferRow.setPadding(0, dp(10), 0, dp(5));
+
+        selectedCount = txt("۰ آگهی انتخاب شده", 14, ink, true);
+
+        transferRow.addView(selectedCount,
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button selectAll = button("انتخاب همه", navy, Color.WHITE);
+        transferRow.addView(selectAll);
+
+        selectAll.setOnClickListener(v -> {
+            JSONArray data = PropertyStorage.getProperties(this);
+            String q = search.getText().toString()
+                    .trim().toLowerCase(Locale.ROOT);
+
+            selectedProperties.clear();
+
+            for (int i = 0; i < data.length(); i++) {
+                JSONObject o = data.optJSONObject(i);
+                if (o == null) continue;
+
+                String type = o.optString("type", "فروش مسکونی");
+
+                if (!category.equals("همه املاک") &&
+                        !type.equals(category)) continue;
+
+                String hay = (
+                        o.optString("title") + " " +
+                        o.optString("address") + " " +
+                        o.optString("price") + " " +
+                        o.optString("area") + " " +
+                        o.optString("phone") + " " +
+                        o.optString("notes")
+                ).toLowerCase(Locale.ROOT);
+
+                if (hay.contains(q)) {
+                    selectedProperties.add(i);
+                }
+            }
+
+            render();
+        });
+
+        Button send = button("📶 ارسال انتخاب‌شده‌ها", gold, Color.WHITE);
+        send.setOnClickListener(v -> sendSelectedProperties());
+
+        LinearLayout.LayoutParams sendParams =
+                new LinearLayout.LayoutParams(-1, -2);
+
+        sendParams.setMargins(0, dp(5), 0, dp(8));
+        send.setLayoutParams(sendParams);
+
+        root.addView(transferRow);
+        root.addView(send);
+
         TextView heading = txt("آگهی‌های " + category, 18, ink, true);
-        heading.setPadding(2, dp(16), 2, dp(8));
+        heading.setPadding(2, dp(10), 2, dp(8));
         root.addView(heading);
 
         ScrollView scroll = new ScrollView(this);
@@ -108,13 +175,54 @@ public class CategoryActivity extends Activity {
         render();
     }
 
+    void sendSelectedProperties() {
+
+        if (selectedProperties.isEmpty()) {
+            Toast.makeText(this,
+                    "ابتدا حداقل یک آگهی انتخاب کن.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        JSONArray data = PropertyStorage.getProperties(this);
+        JSONArray selectedData = new JSONArray();
+
+        for (int i = 0; i < data.length(); i++) {
+            if (selectedProperties.contains(i)) {
+                JSONObject item = data.optJSONObject(i);
+
+                if (item != null) {
+                    selectedData.put(new JSONObject(item.toString()));
+                }
+            }
+        }
+
+        if (selectedData.length() == 0) {
+            Toast.makeText(this,
+                    "آگهی انتخاب‌شده‌ای پیدا نشد.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        Intent in = new Intent(
+                CategoryActivity.this,
+                BluetoothTransferActivity.class
+        );
+
+        in.putExtra("properties", selectedData.toString());
+
+        startActivity(in);
+    }
+
     void render() {
         if (list == null) return;
 
         list.removeAllViews();
 
         JSONArray data = PropertyStorage.getProperties(this);
-        String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        String q = search.getText().toString()
+                .trim().toLowerCase(Locale.ROOT);
+
         int count = 0;
 
         for (int i = 0; i < data.length(); i++) {
@@ -129,12 +237,12 @@ public class CategoryActivity extends Activity {
             }
 
             String hay = (
-                o.optString("title") + " " +
-                o.optString("address") + " " +
-                o.optString("price") + " " +
-                o.optString("area") + " " +
-                o.optString("phone") + " " +
-                o.optString("notes")
+                    o.optString("title") + " " +
+                    o.optString("address") + " " +
+                    o.optString("price") + " " +
+                    o.optString("area") + " " +
+                    o.optString("phone") + " " +
+                    o.optString("notes")
             ).toLowerCase(Locale.ROOT);
 
             if (!hay.contains(q)) continue;
@@ -147,18 +255,43 @@ public class CategoryActivity extends Activity {
             card.setBackground(round(Color.WHITE, dp(15)));
 
             LinearLayout.LayoutParams cp =
-                new LinearLayout.LayoutParams(-1, -2);
+                    new LinearLayout.LayoutParams(-1, -2);
+
             cp.setMargins(0, dp(5), 0, dp(9));
             card.setLayoutParams(cp);
 
+            CheckBox check = new CheckBox(this);
+            check.setText("انتخاب برای ارسال با بلوتوث");
+            check.setTextSize(13);
+            check.setTextColor(ink);
+            check.setButtonTintList(
+                    android.content.res.ColorStateList.valueOf(gold));
+
+            check.setChecked(selectedProperties.contains(i));
+
+            final int ix = i;
+
+            check.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (isChecked) {
+                    selectedProperties.add(ix);
+                } else {
+                    selectedProperties.remove(ix);
+                }
+
+                updateSelectedCount();
+            });
+
+            card.addView(check);
+
             ImageView image = new ImageView(this);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            image.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(155)));
+            image.setLayoutParams(
+                    new LinearLayout.LayoutParams(-1, dp(155)));
 
             String photo = o.optString("photo", "");
 
             if (photo.isEmpty() && o.optJSONArray("photos") != null &&
-                o.optJSONArray("photos").length() > 0) {
+                    o.optJSONArray("photos").length() > 0) {
                 photo = o.optJSONArray("photos").optString(0);
             }
 
@@ -177,22 +310,22 @@ public class CategoryActivity extends Activity {
             card.addView(image);
 
             TextView info = txt(
-                o.optString("title") + "\n" +
-                type + "  |  " + o.optString("price") + "\n" +
-                "آدرس: " + o.optString("address") + "\n" +
-                "متراژ: " + o.optString("area") + " متر  |  اتاق: " +
-                o.optString("rooms") + "\n" +
-                "تماس: " + o.optString("phone"),
-                14, ink, false
+                    o.optString("title") + "\n" +
+                    type + "  |  " + o.optString("price") + "\n" +
+                    "آدرس: " + o.optString("address") + "\n" +
+                    "متراژ: " + o.optString("area") + " متر  |  اتاق: " +
+                    o.optString("rooms") + "\n" +
+                    "تماس: " + o.optString("phone"),
+                    14, ink, false
             );
 
             info.setPadding(0, dp(10), 0, dp(8));
             card.addView(info);
 
             LinearLayout actions = new LinearLayout(this);
-            final int ix = i;
 
             Button edit = button("ویرایش", navy, Color.WHITE);
+
             edit.setOnClickListener(v -> {
                 Intent in = new Intent(this, PropertyFormActivity.class);
                 in.putExtra("index", ix);
@@ -200,30 +333,53 @@ public class CategoryActivity extends Activity {
             });
 
             Button call = button("تماس", gold, Color.WHITE);
+
             call.setOnClickListener(v -> {
                 String p = o.optString("phone");
+
                 if (!p.isEmpty()) {
                     startActivity(new Intent(
-                        Intent.ACTION_DIAL,
-                        Uri.parse("tel:" + Uri.encode(p))
+                            Intent.ACTION_DIAL,
+                            Uri.parse("tel:" + Uri.encode(p))
                     ));
                 }
             });
 
             Button del = button("حذف", 0xFFF2E9E5, 0xFF8A352A);
+
             del.setOnClickListener(v ->
-                new android.app.AlertDialog.Builder(this)
-                    .setMessage("این آگهی حذف شود؟")
-                    .setNegativeButton("انصراف", null)
-                    .setPositiveButton("حذف", (d, w) -> {
-                        PropertyStorage.deleteProperty(this, ix);
-                        render();
-                    }).show()
+                    new android.app.AlertDialog.Builder(this)
+                            .setMessage("این آگهی حذف شود؟")
+                            .setNegativeButton("انصراف", null)
+                            .setPositiveButton("حذف", (d, w) -> {
+                                selectedProperties.remove(ix);
+                                PropertyStorage.deleteProperty(this, ix);
+
+                                Set<Integer> updated = new HashSet<>();
+
+                                for (Integer oldIndex : selectedProperties) {
+                                    if (oldIndex > ix) {
+                                        updated.add(oldIndex - 1);
+                                    } else {
+                                        updated.add(oldIndex);
+                                    }
+                                }
+
+                                selectedProperties.clear();
+                                selectedProperties.addAll(updated);
+
+                                render();
+                            }).show()
             );
 
-            actions.addView(edit, new LinearLayout.LayoutParams(0, -2, 1));
-            actions.addView(call, new LinearLayout.LayoutParams(0, -2, 1));
-            actions.addView(del, new LinearLayout.LayoutParams(0, -2, 1));
+            actions.addView(edit,
+                    new LinearLayout.LayoutParams(0, -2, 1));
+
+            actions.addView(call,
+                    new LinearLayout.LayoutParams(0, -2, 1));
+
+            actions.addView(del,
+                    new LinearLayout.LayoutParams(0, -2, 1));
 
             card.addView(actions);
             list.addView(card);
@@ -231,12 +387,23 @@ public class CategoryActivity extends Activity {
 
         if (count == 0) {
             TextView empty = txt(
-                "هنوز آگهی‌ای در این دسته ثبت نشده است.",
-                15, ink, false
+                    "هنوز آگهی‌ای در این دسته ثبت نشده است.",
+                    15, ink, false
             );
+
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(0, dp(35), 0, dp(35));
             list.addView(empty);
+        }
+
+        updateSelectedCount();
+    }
+
+    void updateSelectedCount() {
+        if (selectedCount != null) {
+            selectedCount.setText(
+                    selectedProperties.size() + " آگهی انتخاب شده"
+            );
         }
     }
 
@@ -249,16 +416,20 @@ public class CategoryActivity extends Activity {
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
+
         if (bold) t.setTypeface(null, Typeface.BOLD);
+
         return t;
     }
 
     android.graphics.drawable.GradientDrawable round(int color, int radius) {
         android.graphics.drawable.GradientDrawable d =
-            new android.graphics.drawable.GradientDrawable();
+                new android.graphics.drawable.GradientDrawable();
+
         d.setColor(color);
         d.setCornerRadius(radius);
         d.setStroke(dp(1), 0xFFE8E1D4);
+
         return d;
     }
 
@@ -269,12 +440,16 @@ public class CategoryActivity extends Activity {
         b.setTextColor(fg);
         b.setAllCaps(false);
         b.setBackground(round(bg, dp(12)));
+
         return b;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (list != null) render();
+
+        if (list != null) {
+            render();
+        }
     }
 }
