@@ -105,13 +105,16 @@ public class CategoryActivity extends Activity {
         transferRow.addView(selectAll);
 
         selectAll.setOnClickListener(v -> {
+
             JSONArray data = PropertyStorage.getProperties(this);
+
             String q = search.getText().toString()
                     .trim().toLowerCase(Locale.ROOT);
 
             selectedProperties.clear();
 
             for (int i = 0; i < data.length(); i++) {
+
                 JSONObject o = data.optJSONObject(i);
                 if (o == null) continue;
 
@@ -137,7 +140,12 @@ public class CategoryActivity extends Activity {
             render();
         });
 
-        Button send = button("📶 ارسال انتخاب‌شده‌ها", gold, Color.WHITE);
+        Button send = button(
+                "📶 ارسال انتخاب‌شده‌ها",
+                gold,
+                Color.WHITE
+        );
+
         send.setOnClickListener(v -> sendSelectedProperties());
 
         LinearLayout.LayoutParams sendParams =
@@ -154,18 +162,24 @@ public class CategoryActivity extends Activity {
         root.addView(heading);
 
         ScrollView scroll = new ScrollView(this);
+
         list = new LinearLayout(this);
         list.setOrientation(1);
+
         scroll.addView(list);
 
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(scroll,
+                new LinearLayout.LayoutParams(-1, 0, 1));
 
         setContentView(root);
 
         search.addTextChangedListener(new android.text.TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
 
-            public void onTextChanged(CharSequence s, int st, int before, int count) {
+            public void beforeTextChanged(
+                    CharSequence s, int st, int c, int a) {}
+
+            public void onTextChanged(
+                    CharSequence s, int st, int before, int count) {
                 render();
             }
 
@@ -188,11 +202,13 @@ public class CategoryActivity extends Activity {
         JSONArray selectedData = new JSONArray();
 
         for (int i = 0; i < data.length(); i++) {
+
             if (selectedProperties.contains(i)) {
+
                 JSONObject item = data.optJSONObject(i);
 
                 if (item != null) {
-                    selectedData.put(new JSONObject(item.toString()));
+                    selectedData.put(item);
                 }
             }
         }
@@ -215,11 +231,13 @@ public class CategoryActivity extends Activity {
     }
 
     void render() {
+
         if (list == null) return;
 
         list.removeAllViews();
 
         JSONArray data = PropertyStorage.getProperties(this);
+
         String q = search.getText().toString()
                 .trim().toLowerCase(Locale.ROOT);
 
@@ -232,7 +250,8 @@ public class CategoryActivity extends Activity {
 
             String type = o.optString("type", "فروش مسکونی");
 
-            if (!category.equals("همه املاک") && !type.equals(category)) {
+            if (!category.equals("همه املاک") &&
+                    !type.equals(category)) {
                 continue;
             }
 
@@ -264,6 +283,7 @@ public class CategoryActivity extends Activity {
             check.setText("انتخاب برای ارسال با بلوتوث");
             check.setTextSize(13);
             check.setTextColor(ink);
+
             check.setButtonTintList(
                     android.content.res.ColorStateList.valueOf(gold));
 
@@ -272,6 +292,7 @@ public class CategoryActivity extends Activity {
             final int ix = i;
 
             check.setOnCheckedChangeListener((buttonView, isChecked) -> {
+
                 if (isChecked) {
                     selectedProperties.add(ix);
                 } else {
@@ -285,26 +306,39 @@ public class CategoryActivity extends Activity {
 
             ImageView image = new ImageView(this);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+
             image.setLayoutParams(
                     new LinearLayout.LayoutParams(-1, dp(155)));
 
             String photo = o.optString("photo", "");
 
-            if (photo.isEmpty() && o.optJSONArray("photos") != null &&
+            if (photo.isEmpty() &&
+                    o.optJSONArray("photos") != null &&
                     o.optJSONArray("photos").length() > 0) {
+
                 photo = o.optJSONArray("photos").optString(0);
             }
 
             try {
+
                 if (photo.startsWith("content://")) {
+
                     image.setImageURI(Uri.parse(photo));
+
                 } else if (photo.startsWith("/")) {
+
                     image.setImageURI(Uri.fromFile(new File(photo)));
+
                 } else {
-                    image.setImageResource(R.drawable.property_placeholder);
+
+                    image.setImageResource(
+                            R.drawable.property_placeholder);
                 }
+
             } catch (Exception e) {
-                image.setImageResource(R.drawable.property_placeholder);
+
+                image.setImageResource(
+                        R.drawable.property_placeholder);
             }
 
             card.addView(image);
@@ -313,8 +347,8 @@ public class CategoryActivity extends Activity {
                     o.optString("title") + "\n" +
                     type + "  |  " + o.optString("price") + "\n" +
                     "آدرس: " + o.optString("address") + "\n" +
-                    "متراژ: " + o.optString("area") + " متر  |  اتاق: " +
-                    o.optString("rooms") + "\n" +
+                    "متراژ: " + o.optString("area") +
+                    " متر  |  اتاق: " + o.optString("rooms") + "\n" +
                     "تماس: " + o.optString("phone"),
                     14, ink, false
             );
@@ -327,7 +361,12 @@ public class CategoryActivity extends Activity {
             Button edit = button("ویرایش", navy, Color.WHITE);
 
             edit.setOnClickListener(v -> {
-                Intent in = new Intent(this, PropertyFormActivity.class);
+
+                Intent in = new Intent(
+                        this,
+                        PropertyFormActivity.class
+                );
+
                 in.putExtra("index", ix);
                 startActivity(in);
             });
@@ -335,9 +374,11 @@ public class CategoryActivity extends Activity {
             Button call = button("تماس", gold, Color.WHITE);
 
             call.setOnClickListener(v -> {
+
                 String p = o.optString("phone");
 
                 if (!p.isEmpty()) {
+
                     startActivity(new Intent(
                             Intent.ACTION_DIAL,
                             Uri.parse("tel:" + Uri.encode(p))
@@ -345,19 +386,30 @@ public class CategoryActivity extends Activity {
                 }
             });
 
-            Button del = button("حذف", 0xFFF2E9E5, 0xFF8A352A);
+            Button del = button(
+                    "حذف",
+                    0xFFF2E9E5,
+                    0xFF8A352A
+            );
 
             del.setOnClickListener(v ->
+
                     new android.app.AlertDialog.Builder(this)
+
                             .setMessage("این آگهی حذف شود؟")
+
                             .setNegativeButton("انصراف", null)
+
                             .setPositiveButton("حذف", (d, w) -> {
+
                                 selectedProperties.remove(ix);
+
                                 PropertyStorage.deleteProperty(this, ix);
 
                                 Set<Integer> updated = new HashSet<>();
 
                                 for (Integer oldIndex : selectedProperties) {
+
                                     if (oldIndex > ix) {
                                         updated.add(oldIndex - 1);
                                     } else {
@@ -369,7 +421,9 @@ public class CategoryActivity extends Activity {
                                 selectedProperties.addAll(updated);
 
                                 render();
-                            }).show()
+                            })
+
+                            .show()
             );
 
             actions.addView(edit,
@@ -382,10 +436,12 @@ public class CategoryActivity extends Activity {
                     new LinearLayout.LayoutParams(0, -2, 1));
 
             card.addView(actions);
+
             list.addView(card);
         }
 
         if (count == 0) {
+
             TextView empty = txt(
                     "هنوز آگهی‌ای در این دسته ثبت نشده است.",
                     15, ink, false
@@ -393,6 +449,7 @@ public class CategoryActivity extends Activity {
 
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(0, dp(35), 0, dp(35));
+
             list.addView(empty);
         }
 
@@ -400,29 +457,40 @@ public class CategoryActivity extends Activity {
     }
 
     void updateSelectedCount() {
+
         if (selectedCount != null) {
+
             selectedCount.setText(
-                    selectedProperties.size() + " آگهی انتخاب شده"
+                    selectedProperties.size() +
+                    " آگهی انتخاب شده"
             );
         }
     }
 
     int dp(int x) {
-        return (int)(x * getResources().getDisplayMetrics().density + .5f);
+        return (int)(
+                x * getResources().getDisplayMetrics().density + .5f
+        );
     }
 
     TextView txt(String s, int size, int color, boolean bold) {
+
         TextView t = new TextView(this);
+
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
 
-        if (bold) t.setTypeface(null, Typeface.BOLD);
+        if (bold) {
+            t.setTypeface(null, Typeface.BOLD);
+        }
 
         return t;
     }
 
-    android.graphics.drawable.GradientDrawable round(int color, int radius) {
+    android.graphics.drawable.GradientDrawable round(
+            int color, int radius) {
+
         android.graphics.drawable.GradientDrawable d =
                 new android.graphics.drawable.GradientDrawable();
 
@@ -434,7 +502,9 @@ public class CategoryActivity extends Activity {
     }
 
     Button button(String text, int bg, int fg) {
+
         Button b = new Button(this);
+
         b.setText(text);
         b.setTextSize(12);
         b.setTextColor(fg);
