@@ -85,6 +85,13 @@ public class MainActivity extends Activity {
         header.addView(admin);
         admin.setOnClickListener(v->AccessControl.showAdmin(this));
 
+        Button bluetooth=button("📶 بلوتوث",accent,Color.WHITE);
+        header.addView(bluetooth);
+        bluetooth.setOnClickListener(v->{
+            Intent in=new Intent(MainActivity.this,BluetoothTransferActivity.class);
+            startActivity(in);
+        });
+
         Button settings=button("⋮",navy,Color.WHITE);
         settings.setTextSize(23);
         header.addView(settings);
